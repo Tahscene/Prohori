@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="icons/icon-512.png" alt="Prohori logo" width="120">
+<img src="Prohori-App/icons/icon-512.png" alt="Prohori logo" width="120">
 
 <h1>Prohori (প্রহরী)</h1>
 
@@ -10,7 +10,7 @@
 <i>QR-এ টাকা দেওয়ার আগে যাচাই করুন। প্রতারক চক্র ধরুন আগেভাগেই।</i></p>
 
 <p>
-<a href="https://noorearafin.github.io/prohori-app/"><img src="https://img.shields.io/badge/Live%20app-Open%20Prohori-D9B25C?style=for-the-badge&labelColor=0F0F0E" alt="Open the live app"></a>
+<a href="https://tahscene.github.io/Prohori/Prohori-App/"><img src="https://img.shields.io/badge/Live%20app-Open%20Prohori-D9B25C?style=for-the-badge&labelColor=0F0F0E" alt="Open the live app"></a>
 <img src="https://img.shields.io/badge/PWA-Installable-D9B25C?style=for-the-badge&labelColor=0F0F0E" alt="Installable PWA">
 <img src="https://img.shields.io/badge/Works-Offline-D9B25C?style=for-the-badge&labelColor=0F0F0E" alt="Works offline">
 </p>
@@ -47,9 +47,9 @@
 </td>
 <td width="38%" align="center" valign="top">
 
-<img src="docs/open-on-phone.png" alt="QR code to open Prohori" width="200"><br>
+<img src="open-on-phone.png" alt="QR code to open Prohori" width="200"><br>
 <b>Scan to open on your phone</b><br>
-<sub>noorearafin.github.io/prohori-app</sub>
+<sub>tahscene.github.io/Prohori/Prohori-App</sub>
 
 </td>
 </tr>
@@ -134,16 +134,16 @@
 <h2 id="screenshots">📸 Screenshots</h2>
 
 <p align="center">
-<img src="docs/phone-scan.png" alt="Scan page" width="200">&nbsp;
-<img src="docs/phone-result.png" alt="Do not pay result" width="200">&nbsp;
-<img src="docs/phone-cases.png" alt="Fraud cases" width="200">&nbsp;
-<img src="docs/phone-qrintel.png" alt="QR intelligence" width="200">
+<img src="phone-scan.png" alt="Scan page" width="200">&nbsp;
+<img src="phone-result.png" alt="Do not pay result" width="200">&nbsp;
+<img src="phone-cases.png" alt="Fraud cases" width="200">&nbsp;
+<img src="phone-qrintel.png" alt="QR intelligence" width="200">
 </p>
 <p align="center"><sub>Scan · Do not pay result · Fraud cases · QR intelligence</sub></p>
 
 <p align="center">
-<img src="docs/desktop-scan.png" alt="Prohori on a computer" width="49%">
-<img src="docs/desktop-dashboard.png" alt="Bank dashboard" width="49%">
+<img src="desktop-scan.png" alt="Prohori on a computer" width="49%">
+<img src="desktop-dashboard.png" alt="Bank dashboard" width="49%">
 </p>
 <p align="center"><sub>Scan page and bank dashboard on a computer</sub></p>
 
@@ -153,9 +153,9 @@
 
 <table align="center">
 <tr>
-<td align="center"><img src="docs/demo-genuine-qr.png" alt="Genuine payment QR" width="170"></td>
-<td align="center"><img src="docs/demo-fake-qr.png" alt="Fake payment QR" width="170"></td>
-<td align="center"><img src="docs/demo-phishing-qr.png" alt="Phishing link QR" width="170"></td>
+<td align="center"><img src="demo-genuine-qr.png" alt="Genuine payment QR" width="170"></td>
+<td align="center"><img src="demo-fake-qr.png" alt="Fake payment QR" width="170"></td>
+<td align="center"><img src="demo-phishing-qr.png" alt="Phishing link QR" width="170"></td>
 </tr>
 <tr>
 <td align="center">✅ <b>Genuine shop QR</b><br><sub>Dhaka Fresh Mart</sub><br>Result: <b>Safe to pay</b></td>
@@ -172,7 +172,7 @@
 <summary><b>On iPhone</b></summary>
 <br>
 <ol>
-<li>Open <a href="https://noorearafin.github.io/prohori-app/">noorearafin.github.io/prohori-app</a> in <b>Safari</b></li>
+<li>Open <a href="https://tahscene.github.io/Prohori/Prohori-App/">tahscene.github.io/Prohori/Prohori-App</a> in <b>Safari</b></li>
 <li>Tap <b>Share</b>, then <b>Add to Home Screen</b>, then <b>Add</b></li>
 <li>Open Prohori from the home screen icon</li>
 <li>Tap <b>Scan QR with camera</b> and allow the camera</li>
@@ -194,7 +194,7 @@
 <br>
 <ol>
 <li>Download this repository (<b>Code → Download ZIP</b>) and unzip it</li>
-<li>Double click <code>index.html</code>, it opens in your browser</li>
+<li>Open the <code>Prohori-App</code> folder and double click <code>index.html</code>, it opens in your browser</li>
 <li>Optional, to install it as an app: run <code>Start Prohori.bat</code> on Windows or <code>start-prohori.sh</code> on Mac or Linux, then open <code>http://localhost:8000</code></li>
 </ol>
 </details>
@@ -254,18 +254,22 @@
 <h2>📁 Files</h2>
 
 <pre>
-prohori-app/
-├── index.html              the whole app (data, logic and design in one file)
-├── manifest.webmanifest    app name, icons and colours for install
-├── sw.js                   service worker for offline use
-├── icons/                  app icons
-└── docs/                   screenshots and demo QR codes for this page
+Prohori/
+├── Prohori-App/
+│   ├── index.html              the whole app (data, logic and design in one file)
+│   ├── manifest.webmanifest    app name, icons and colours for install
+│   ├── sw.js                   service worker for offline use
+│   ├── icons/                  app icons
+│   ├── Start Prohori.bat       run locally on Windows
+│   └── start-prohori.sh        run locally on Mac or Linux
+├── README.md                   this page
+└── *.png                       screenshots and demo QR codes shown on this page
 </pre>
 
 <hr>
 
 <div align="center">
-<img src="icons/icon-192.png" alt="" width="40"><br>
+<img src="Prohori-App/icons/icon-192.png" alt="" width="40"><br>
 <b>Prohori</b> · প্রহরী · built as a Cyber Threat Intelligence project<br>
 <sub>Third party libraries: jsQR (Apache 2.0), qrcode generator (MIT)</sub>
 </div>
