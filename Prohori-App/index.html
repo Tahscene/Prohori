@@ -64,10 +64,11 @@ button,input,select,textarea{font:inherit;color:inherit}
 .field{display:block;margin-bottom:14px}
 .field>span{display:block;font-size:14px;font-weight:600;margin-bottom:6px}
 .field>small{display:block;color:var(--mute);font-size:13px;margin-top:5px}
-input[type=text],input[type=search],input[type=number],select,textarea{width:100%;background:var(--s1);border:1px solid var(--line);border-radius:12px;padding:12px 14px;min-height:48px;font-size:16px}
+input[type=text],input[type=search],input[type=number],input[type=email],input[type=password],select,textarea{width:100%;background:var(--s1);border:1px solid var(--line);border-radius:12px;padding:12px 14px;min-height:48px;font-size:16px}
 input:focus,select:focus,textarea:focus{border-color:var(--gold);outline:none;box-shadow:0 0 0 3px rgba(217,178,92,.18)}
 textarea{min-height:90px;resize:vertical}
 .card{background:var(--s1);border:1px solid var(--line);border-radius:var(--r);padding:20px}
+.authbox{max-width:440px;margin:28px auto}.authbox h1{margin:0 0 6px}.authbox .err{color:var(--redt);font-size:14px;margin:0 0 12px;min-height:0}.authbox .note{background:var(--s3);border-radius:12px;padding:10px 14px;font-size:14px;margin:0 0 14px}.who{font-size:14px;font-weight:600;color:var(--ink2);max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}@media (max-width:640px){.who{display:none}.topbar .btn.sm{padding:7px 10px}}
 .grid{display:grid;gap:14px}
 /* ---------- public site ---------- */
 .pub-top{position:sticky;top:0;z-index:30;background:var(--glass);backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
@@ -352,7 +353,7 @@ const taka=n=>"৳"+Number(n).toLocaleString("en-IN");
 const RC={High:"#EF5B5B",Medium:"#F0A04B",Low:"#4CB782"};
 const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 let decisions=store.get("prohori-dec",{}), reports=store.get("prohori-reports",[]);
-const camps=D.campaigns, iocs=D.iocs, reg=D.registry;
+let camps=D.campaigns, iocs=D.iocs;const reg=D.registry;
 const STATUS=[["Requires analyst investigation","Needs review"],["Confirmed campaign","Confirmed fraud"],["False positive","Not fraud"]];
 const statusOf=c=>decisions[c.id]?.status||c.status;
 const statusLabel=s=>(STATUS.find(x=>x[0]===s)||[s,s])[1];
@@ -443,9 +444,11 @@ function viewInfo(){
 function viewMore(){
  const row=(h,i,t,d)=>`<a class="mrow" href="#${h}">${ico(i)}<span><b>${t}</b><small>${d}</small></span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 5l7 7-7 7"/></svg></a>`;
  return shell("more",`<div class="ph"><div><h1>More</h1></div></div>
- <div class="mlist">${row("report","flag","Report fraud","Paid a fake QR? Tell your bank")}${row("search","search","Investigate","Look up an account, phone, IP or QR")}${row("map","map","Connection map","See how complaints are linked")}${row("stickers","tag","Demo QR stickers","Test QR codes to try the scanner")}</div>
+ <div class="mlist">${row("report","flag","Report fraud","Paid a fake QR? Tell your bank")}${isAdmin()?row("reports","inbox","Customer reports","Reports sent by customers")+row("search","search","Investigate","Look up an account, phone, IP or QR")+row("map","map","Connection map","See how complaints are linked"):""}${row("stickers","tag","Demo QR stickers","Test QR codes to try the scanner")}</div>
  <p class="mlabel">Info</p>
  <div class="mlist">${row("info","info","About & FAQ","How Prohori works, common questions")}${row("results","chart","Accuracy","How well it catches fraud")}${row("banks","home","For banks","Value, security and a pilot plan")}</div>
+ <p class="mlabel">Account</p>
+ <div class="mlist">${signedIn()?`<div class="mrow" data-logout style="cursor:pointer">${ico("out")}<span><b>Log out</b><small>${esc(sess().email)}</small></span></div>`:row("signin","info","Sign in","Admins and returning users")+row("signup","info","Sign up","Create a free account")}</div>
  <p class="mlabel">Settings</p>
  <div class="mlist"><div class="mrow" style="cursor:default">${ico("info")}<span><b>Appearance</b><small>Light or dark mode</small></span><span style="margin-left:auto">${themeBtn()}</span></div>
  <div class="mrow" data-install ${installEvt?"":"hidden"} style="cursor:pointer">${ico("out")}<span><b>Install app</b><small>Add Prohori to your home screen</small></span></div></div>
@@ -532,12 +535,14 @@ async function decodeFrom(src,w,h){
  const c=document.createElement("canvas"),sc=Math.min(1,1000/Math.max(w,h));c.width=Math.round(w*sc);c.height=Math.round(h*sc);
  const x=c.getContext("2d",{willReadFrequently:true});x.drawImage(src,0,0,c.width,c.height);const d=x.getImageData(0,0,c.width,c.height);
  const r=jsQR(d.data,c.width,c.height,{inversionAttempts:"attemptBoth"});return r?r.data:null}
+function logScan(rec){if(SERVER)api("POST","/scans",rec).catch(()=>{})}
+function logUrlScan(raw){try{const a=analyseURL(raw);logScan({qr_type:"Web link",payload:raw,domain:a.domain||a.host||raw,score:a.score,verdict:a.verdict,reasons:a.reasons,imitates:a.imitates||"",ml_prob:a.ai})}catch(e){}}
 function handleRaw(raw){
  const p=parseQR(raw);
- if(!p&&/^(https?:\/\/|www\.)|^[a-z0-9-]+(\.[a-z0-9-]+)+(\/|$)/i.test(String(raw).trim())){chk={mid:"",acc:"",qr:"",src:"",scan:null};$("c-out").innerHTML=urlResult(String(raw).trim());bindOut();$("c-out").scrollIntoView({behavior:matchMedia("(prefers-reduced-motion:reduce)").matches?"auto":"smooth",block:"start"});return}
+ if(!p&&/^(https?:\/\/|www\.)|^[a-z0-9-]+(\.[a-z0-9-]+)+(\/|$)/i.test(String(raw).trim())){chk={mid:"",acc:"",qr:"",src:"",scan:null};$("c-out").innerHTML=urlResult(String(raw).trim());logUrlScan(String(raw).trim());bindOut();$("c-out").scrollIntoView({behavior:matchMedia("(prefers-reduced-motion:reduce)").matches?"auto":"smooth",block:"start"});return}
  if(!p){chk={mid:"",acc:"",qr:"",src:"scan",scan:null};$("c-out").innerHTML=`<div class="verdict v-warn" style="margin-top:18px"><div class="ic"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" style="stroke:var(--ambert)" stroke-width="2.4" stroke-linecap="round"><path d="M12 7v6M12 17h.01"/></svg></div><h2>Not a payment QR</h2><p>This QR does not contain payment details${/^https?:/i.test(raw)?" (it is a web link)":""}. Do not pay with it.</p></div><div class="row-btns"><button class="btn line" data-act="again">Scan another</button></div>`;bindOut();return}
  const m=reg.find(x=>x.merchant_id===p.mid)||reg.find(x=>x.merchant_name.toLowerCase()===p.name.toLowerCase());
- chk={mid:m?m.merchant_id:"",acc:p.acc,qr:p.qrid,src:"scan",scan:p};$("c-out").innerHTML=checkResult();bindOut();
+ chk={mid:m?m.merchant_id:"",acc:p.acc,qr:p.qrid,src:"scan",scan:p};if(m)logScan({qr_type:"Payment",mid:m.merchant_id,acc:p.acc,qr:p.qrid,crc_ok:p.crcOk,payload:String(raw).trim()});$("c-out").innerHTML=checkResult();bindOut();
  $("c-out").scrollIntoView({behavior:matchMedia("(prefers-reduced-motion:reduce)").matches?"auto":"smooth",block:"start"});
 }
 function bindOut(){
@@ -558,7 +563,7 @@ function bindCheck(){
  document.querySelectorAll("[data-ex]").forEach(b=>b.onclick=()=>{const e=ex[b.dataset.ex];$("c-mid").value=e[0];$("c-acc").value=e[1];$("c-qr").value=e[2];run()});
  const run=()=>{const mid=$("c-mid").value,acc=$("c-acc").value;
   if(!mid||!acc.trim()){$("c-err").style.display="block";return}
-  $("c-err").style.display="none";chk={mid,acc,qr:$("c-qr").value,src:"type",scan:null};$("c-out").innerHTML=checkResult();bindOut();
+  $("c-err").style.display="none";chk={mid,acc,qr:$("c-qr").value,src:"type",scan:null};logScan({qr_type:"Payment",mid,acc:acc.trim(),qr:$("c-qr").value.trim(),crc_ok:true});$("c-out").innerHTML=checkResult();bindOut();
   $("c-out").scrollIntoView({behavior:matchMedia("(prefers-reduced-motion:reduce)").matches?"auto":"smooth",block:"start"})};
  $("chkf").onsubmit=e=>{e.preventDefault();run()};
  $("scan-cam").onclick=startScan;
@@ -655,8 +660,8 @@ function viewReport(){
  if(repDone)return shell("report",`<div class="narrow"><div class="card ok-box">
   <div class="verdict v-safe" style="margin:0 0 14px"><div class="ic"><svg width="36" height="36" viewBox="0 0 24 24" fill="none" style="stroke:var(--greent)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div><h2>Report received</h2><p>Keep this reference number. Your bank's fraud team can now see your report.</p></div>
   <div class="ref">${esc(repDone)}</div>
-  <p class="mute small">Demo: reports are saved only in this browser and appear in the bank console under "Customer reports".</p>
-  <div class="row-btns" style="justify-content:center"><a class="btn gold" href="#overview">See it in the bank console</a><button class="btn line" id="r-new">Report another</button></div></div></div>`);
+  <p class="mute small">${SERVER?"Your report was sent to the Prohori server and the fraud team can see it right away.":"Demo: reports are saved only in this browser and appear in the bank console under \"Customer reports\"."}</p>
+  <div class="row-btns" style="justify-content:center">${isAdmin()?`<a class="btn gold" href="#overview">See it in the bank console</a>`:""}<button class="btn line" id="r-new">Report another</button></div></div></div>`);
  const opts=reg.map(m=>`<option value="${m.merchant_id}" ${m.merchant_id===rep.mid?"selected":""}>${esc(m.merchant_name)} · ${esc(m.location)}</option>`).join("");
  return shell("report",`<div class="narrow">
  <h1 class="page-title">Report a QR fraud</h1>
@@ -677,11 +682,12 @@ function viewReport(){
 }
 function bindReport(){
  if(repDone){$("r-new").onclick=()=>{repDone=null;rep={mid:"",acc:""};render()};return}
- $("repf").onsubmit=e=>{e.preventDefault();const mid=$("r-mid").value,acc=$("r-acc").value.trim().toUpperCase();
-  if(!mid||!acc){$("r-err").style.display="block";return}
-  const ref="PRH-R-"+String(Date.now()).slice(-6);
-  reports.unshift({ref,mid,acc,amt:$("r-amt").value,when:$("r-when").value,type:$("r-type").value,at:new Date().toISOString()});store.set("prohori-reports",reports);
-  repDone=ref;render();window.scrollTo(0,0)};
+ $("repf").onsubmit=async e=>{e.preventDefault();const mid=$("r-mid").value,acc=$("r-acc").value.trim().toUpperCase(),err=$("r-err"),btn=e.target.querySelector("button[type=submit]");
+  if(!mid||!acc){err.textContent="Please choose the shop and enter the account number.";err.style.display="block";return}
+  err.style.display="none";const data={mid,acc,amt:$("r-amt").value,when:$("r-when").value,type:$("r-type").value,note:$("r-note").value.trim()};
+  if(SERVER){btn.disabled=true;try{repDone=(await api("POST","/reports",data)).ref}catch(x){btn.disabled=false;err.textContent=x.message;err.style.display="block";return}}
+  else{const ref="PRH-R-"+String(Date.now()).slice(-6);reports.unshift({ref,...data,status:"new",at:new Date().toISOString()});store.set("prohori-reports",reports);repDone=ref}
+  render();window.scrollTo(0,0)};
 }
 
 /* ================= QUISHING (twin of core/quishing.py) ================= */
@@ -751,10 +757,10 @@ try{window.ProhoriQX={urlFeatures,ruleScore,aiProb,analyseURL}}catch(e){}
 let qFilter="all";
 function viewQRIntel(){
  const S=QX.scans,bad=S.filter(s=>s.score>=30),links=S.filter(s=>s.qr_type==="Web link"),pays=S.filter(s=>s.qr_type==="Payment");
- const domMap={};links.filter(s=>s.score>=60&&!QC.shorteners.includes(s.domain)).forEach(s=>{const d=domMap[s.domain]||(domMap[s.domain]={domain:s.domain,n:0,shops:new Set(),score:0,imit:s.imitates,ip:s.hosting_ip});d.n++;d.shops.add(s.merchant_id);d.score=Math.max(d.score,s.score)});
+ const domMap={};links.filter(s=>s.score>=60&&!QC.shorteners.includes(s.domain)).forEach(s=>{const d=domMap[s.domain]||(domMap[s.domain]={domain:s.domain,n:0,shops:new Set(),score:0,imit:s.imitates,ip:s.hosting_ip});d.n++;if(s.merchant_id)d.shops.add(s.merchant_id);d.score=Math.max(d.score,s.score)});
  const doms=Object.values(domMap).sort((a,b)=>b.n-a.n);
  const B=[[0,19],[20,39],[40,59],[60,79],[80,100]];const bc=B.map(([lo,hi])=>({lo,hi,p:pays.filter(s=>s.score>=lo&&s.score<=hi).length,l:links.filter(s=>s.score>=lo&&s.score<=hi).length}));const bmax=Math.max(...bc.map(b=>b.p+b.l));
- const mm={};bad.forEach(s=>{const x=mm[s.merchant_id]||(mm[s.merchant_id]={mid:s.merchant_id,loc:s.location,fake:0,phish:0,max:0,last:s.timestamp});s.qr_type==="Payment"?x.fake++:x.phish++;x.max=Math.max(x.max,s.score);if(s.timestamp>x.last)x.last=s.timestamp});
+ const mm={};bad.filter(s=>s.merchant_id).forEach(s=>{const x=mm[s.merchant_id]||(mm[s.merchant_id]={mid:s.merchant_id,loc:s.location,fake:0,phish:0,max:0,last:s.timestamp});s.qr_type==="Payment"?x.fake++:x.phish++;x.max=Math.max(x.max,s.score);if(s.timestamp>x.last)x.last=s.timestamp});
  const hm=Object.values(mm).sort((a,b)=>(b.fake+b.phish)-(a.fake+a.phish)||b.max-a.max).slice(0,8);
  const list=(qFilter==="all"?bad:bad.filter(s=>qFilter==="pay"?s.qr_type==="Payment":s.qr_type==="Web link")).slice().sort((a,b)=>b.timestamp.localeCompare(a.timestamp)).slice(0,8);
  return shell("qrintel",`<div class="ph"><div><h1>QR intelligence</h1><p>Every QR code scanned at shop counters, checked for payment fraud and phishing links.</p></div><div class="act"><a class="btn gold sm" href="#check">${ico("qr")} Scan a QR</a></div></div>
@@ -789,31 +795,138 @@ function viewQRIntel(){
  </div>`);
 }
 
+/* ================= ACCOUNTS (demo only: stored in this browser, not real security) ================= */
+const ADMIN={email:"admin@gmail.com",pass:"123456"};
+const ADMIN_VIEWS=["overview","cases","reports","qrintel","search","map"];
+let SERVER=false,srvUser=null;
+const tok=()=>store.get("prohori-token",null);
+async function api(method,path,body){
+ const h={"Content-Type":"application/json"},t=tok();if(t)h.Authorization="Bearer "+t;
+ const r=await fetch("/api"+path,{method,headers:h,body:body?JSON.stringify(body):undefined});
+ let j={};try{j=await r.json()}catch(e){}
+ if(!r.ok)throw Object.assign(new Error(j.error||"Something went wrong. Please try again."),{status:r.status});
+ return j}
+async function initServer(){
+ try{const c=new AbortController(),t=setTimeout(()=>c.abort(),1500);const r=await fetch("/api/health",{signal:c.signal});clearTimeout(t);SERVER=!!(await r.json()).ok}catch(e){SERVER=false}
+ if(SERVER){reports=[];if(tok()){try{srvUser=(await api("GET","/me")).user}catch(e){srvUser=null;store.set("prohori-token",null)}}}}
+const sess=()=>SERVER?srvUser:store.get("prohori-session",null);
+const signedIn=()=>!!sess();
+const isAdmin=()=>{const s=sess();return !!s&&s.role==="admin"&&(SERVER||s.email===ADMIN.email)};
+let afterAuth=null,authMsg="";
+async function hashPw(p){try{const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode("prohori:"+p));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("")}catch(e){return"p:"+btoa(unescape(encodeURIComponent(p)))}}
+async function doSignIn(email,pass){
+ email=email.trim().toLowerCase();
+ if(SERVER){try{const j=await api("POST","/login",{email,password:pass});store.set("prohori-token",j.token);srvUser=j.user;return""}catch(e){return e.message}}
+ if(email===ADMIN.email){if(pass!==ADMIN.pass)return"Wrong email or password.";store.set("prohori-session",{email,name:"Admin",role:"admin"});return""}
+ const u=store.get("prohori-users",[]).find(x=>x.email===email);
+ if(!u||u.h!==await hashPw(pass))return"Wrong email or password.";
+ store.set("prohori-session",{email,name:u.name,role:"user"});return""}
+async function doSignUp(name,email,pass){
+ email=email.trim().toLowerCase();name=name.trim();
+ if(!name)return"Please enter your name.";
+ if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return"Please enter a valid email address.";
+ if(pass.length<6)return"Password must be at least 6 characters.";
+ if(SERVER){try{const j=await api("POST","/signup",{name,email,password:pass});store.set("prohori-token",j.token);srvUser=j.user;return""}catch(e){return e.message}}
+ const users=store.get("prohori-users",[]);
+ if(email===ADMIN.email||users.some(x=>x.email===email))return"An account with this email already exists. Please sign in.";
+ users.push({name,email,h:await hashPw(pass)});store.set("prohori-users",users);
+ store.set("prohori-session",{email,name,role:"user"});return""}
+let repSig="",repFilter="all";
+const LIVE=ADMIN_VIEWS;
+function applyConsole(c){["incidents","iocs","links","shared_nodes","campaigns","graphs","triage"].forEach(k=>{D[k]=c[k]});camps=D.campaigns;iocs=D.iocs;if(!D.graphs[mapFocus])mapFocus="ALL"}
+async function pullReports(){
+ if(!SERVER||!isAdmin())return false;
+ try{const [r,c,qd]=await Promise.all([api("GET","/reports"),api("GET","/console"),api("GET","/qr")]);const sig=JSON.stringify([r.reports,c,qd]);if(sig===repSig)return false;repSig=sig;reports=r.reports;applyConsole(c);QX.scans=qd.scans;QX.campaigns=qd.campaigns;return true}
+ catch(e){if(e.status===401||e.status===403){srvUser=null;store.set("prohori-token",null);go("#signin")}return false}}
+function livePull(quiet){if(SERVER&&LIVE.includes(curView)&&!$("drawer").classList.contains("on")&&!(quiet&&/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)))pullReports().then(ch=>{if(ch&&LIVE.includes(curView))render()})}
+setInterval(()=>livePull(true),10000);
+function go(h){if(location.hash===h)render();else location.hash=h}
+function finishAuth(){const t=afterAuth;afterAuth=null;authMsg="";go(isAdmin()?(t||"#overview"):"#check")}
+const authBar=()=>{const s=sess();return s?`<span class="who" title="${esc(s.email)}">${esc(s.role==="admin"?"Admin":(s.name||s.email))}</span><button class="btn line sm" data-logout>Log out</button>`:`<a class="btn line sm" href="#signin">Sign in</a><a class="btn gold sm" href="#signup">Sign up</a>`};
+document.addEventListener("click",e=>{if(!e.target.closest("[data-logout]"))return;
+ if(SERVER){api("POST","/logout").catch(()=>{});store.set("prohori-token",null);srvUser=null;reports=[];repSig=""}
+ store.set("prohori-session",null);afterAuth=null;authMsg="";toast("You are logged out.");go("#check")});
+function authForm(kind){
+ const up=kind==="signup";
+ return `<div class="authbox card"><h1>${up?"Create an account":"Sign in"}</h1>
+ <p class="mute" style="margin:0 0 16px">${up?"Sign up to keep your reports under your name. You can also report a QR without an account.":"Sign in to your Prohori account."}</p>
+ ${authMsg&&!up?`<p class="note">${esc(authMsg)}</p>`:""}
+ <form id="a-form" novalidate>
+  ${up?`<label class="field"><span>Name</span><input type="text" id="a-name" autocomplete="name"></label>`:""}
+  <label class="field"><span>Email</span><input type="email" id="a-email" autocomplete="email" inputmode="email"></label>
+  <label class="field"><span>Password</span><input type="password" id="a-pass" autocomplete="${up?"new-password":"current-password"}"></label>
+  <p class="err" id="a-err" role="alert"></p>
+  <button class="btn gold" type="submit" style="width:100%">${up?"Sign up":"Sign in"}</button>
+ </form>
+ <p class="mute small" style="margin:14px 0 0;text-align:center">${up?`Already have an account? <a href="#signin"><b>Sign in</b></a>`:`New here? <a href="#signup"><b>Sign up</b></a>`}</p></div>`}
+function authDone(){const s=sess();return `<div class="authbox card"><h1>You are signed in</h1><p class="mute">Signed in as <b>${esc(s.email)}</b>${s.role==="admin"?" (admin)":""}.</p>
+ <div class="row-btns">${s.role==="admin"?`<a class="btn gold" href="#overview">Open dashboard</a>`:`<a class="btn gold" href="#check">Scan a QR</a>`}<button class="btn line" data-logout>Log out</button></div></div>`}
+const viewSignIn=()=>shell("signin",signedIn()?authDone():authForm("signin"));
+const viewSignUp=()=>shell("signup",signedIn()?authDone():authForm("signup"));
+function bindAuth(kind){const f=$("a-form");if(!f)return;
+ f.onsubmit=async e=>{e.preventDefault();const err=$("a-err"),btn=f.querySelector("button[type=submit]");err.textContent="";btn.disabled=true;
+  const em=$("a-email").value,pw=$("a-pass").value;
+  const m=kind==="signup"?await doSignUp($("a-name").value,em,pw):await doSignIn(em,pw);
+  btn.disabled=false;
+  if(m){err.textContent=m;return}
+  toast(isAdmin()?"Welcome, admin.":"Welcome to Prohori.");finishAuth()}}
+
 /* ================= CONSOLE ================= */
-const NAV=[["Check",[["check","Scan QR","qr"],["report","Report fraud","flag"]]],["Bank",[["overview","Dashboard","home"],["cases","Fraud cases","cases"],["qrintel","QR intelligence","chart"],["search","Investigate","search"],["map","Connection map","map"]]]];
+const NAV=[["Check",[["check","Scan QR","qr"],["report","Report fraud","flag"]]],["Bank",[["overview","Dashboard","home"],["cases","Fraud cases","cases"],["reports","Customer reports","inbox"],["qrintel","QR intelligence","chart"],["search","Investigate","search"],["map","Connection map","map"]]]];
 const TABS=[["check","qr","Scan"],["overview","home","Dashboard"],["cases","cases","Cases"],["qrintel","chart","QR intel"],["more","dots","More"]];
-const TABROOTS=TABS.map(t=>t[0]);
+const TABS_PUB=[["check","qr","Scan"],["report","flag","Report"],["more","dots","More"]];
+const tabsNow=()=>isAdmin()?TABS:TABS_PUB;
+const tabRoots=()=>tabsNow().map(t=>t[0]);
 function shell(active,body){
  const open=camps.filter(c=>statusOf(c)==="Requires analyst investigation").length;
  return `<div class="con">
  <nav class="side" aria-label="Main">${brand("#check")}
-  ${NAV.map(([g,items])=>`<p class="glabel">${g}</p>`+items.map(([k,t,i])=>`<a class="nav ${active===k?"on":""}" href="#${k}">${ico(i)}${t}${k==="cases"&&open?`<span class="count">${open}</span>`:""}</a>`).join("")).join("")}
+  ${NAV.filter(([g])=>g!=="Bank"||isAdmin()).map(([g,items])=>`<p class="glabel">${g}</p>`+items.map(([k,t,i])=>`<a class="nav ${active===k?"on":""}" href="#${k}">${ico(i)}${t}${k==="reports"&&SERVER&&pending().length?`<span class="count">${pending().length}</span>`:""}${k==="cases"&&open?`<span class="count">${open}</span>`:""}</a>`).join("")).join("")}
   <div class="sep"></div>
   <a class="nav ${["info","results","banks"].includes(active)?"on":""}" href="#info">${ico("info")}Info</a>
   <a class="nav ${active==="stickers"?"on":""}" href="#stickers">${ico("tag")}Demo QR stickers</a>
   <div class="foot">Demo with made up data.<br>No real customer information.</div></nav>
  <div>
   <header class="topbar">${backBtn()}<a class="mob-brand brand" href="#check">${helm(34)}</a>
-   <div class="gsearch">${ico("search")}<input type="search" id="gsi" placeholder="Search an account, phone, IP, QR, shop or case" autocomplete="off" aria-label="Search"><kbd>/</kbd><div class="sugg" id="sugg" role="listbox"></div></div>
-   <span style="margin-left:auto"></span>${installBtn()}${themeBtn()}
+   ${isAdmin()?`<div class="gsearch">${ico("search")}<input type="search" id="gsi" placeholder="Search an account, phone, IP, QR, shop or case" autocomplete="off" aria-label="Search"><kbd>/</kbd><div class="sugg" id="sugg" role="listbox"></div></div>`:""}
+   <span style="margin-left:auto"></span>${installBtn()}${themeBtn()}${authBar()}
   </header>
   <main class="cmain view">${body}</main>
  </div></div>
- <nav class="btabs" aria-label="Tabs">${TABS.map(([k,i,t])=>`<a href="#${k}" class="${active===k||(k==="more"&&!TABROOTS.includes(active))?"on":""}">${ico(i)}${t}</a>`).join("")}</nav>`;
+ <nav class="btabs" aria-label="Tabs">${tabsNow().map(([k,i,t])=>`<a href="#${k}" class="${active===k||(k==="more"&&!tabRoots().includes(active))?"on":""}">${ico(i)}${t}</a>`).join("")}</nav>`;
 }
+const RSTAT=[["new","Needs triage"],["added","Added to case"],["case","Case opened"],["dismissed","Dismissed"]];
+const pending=()=>reports.filter(r=>(r.status||"new")==="new");
+const slugId=id=>String(id).toLowerCase();
+function triageInfo(r){
+ const t=(D.triage||{})[r.ref]||{},st=r.status||"new";
+ const catLine=t.category?`<span class="tag t-Medium">${esc(t.category)}</span> <span class="mute small">${t.category_cases} case${t.category_cases===1?"":"s"} in this category${t.category_cases?` (${t.category_open} need${t.category_open===1?"s":""} review)`:""}</span>`:"";
+ let m="";
+ if(st!=="new"&&t.case_id)m=`In case <a href="#case-${slugId(t.case_id)}">${esc(t.case_id)}</a>`;
+ else if(st==="new"){
+  if(t.match&&t.match.case_id)m=`Same receiving account as case <a href="#case-${slugId(t.match.case_id)}">${esc(t.match.case_id)}</a> (${esc(statusLabel(t.match.case_status))})`;
+  else if(t.match)m=`Same receiving account as complaint ${esc(t.match.incidents.join(", "))}, which is not in a case yet. Opening a case links them.`;
+  else m="No other complaint shares this account yet.";
+  if(t.also&&t.also.length)m+=` Also reported in ${esc(t.also.join(", "))}.`}
+ return `<div class="small" style="margin-top:6px">${catLine}</div>${m?`<div class="mute small" style="margin-top:3px">${m}</div>`:""}`}
+function triageActions(r){
+ const t=(D.triage||{})[r.ref]||{},st=r.status||"new";if(!SERVER)return"";
+ const b=(s,l,cls)=>`<button class="btn ${cls} sm" data-rstat="${s}" data-ref="${esc(r.ref)}">${l}</button>`;
+ if(st==="new"){const hit=t.match&&t.match.case_id;
+  return `<div class="row-btns" style="margin:0">${hit?b("added","Add to "+esc(t.match.case_id),"gold"):b("case","Open new case","gold")}${b("dismissed","Dismiss","line")}</div>`}
+ return `<div class="row-btns" style="margin:0">${b("new","Back to inbox","line")}</div>`}
+const reportItem=r=>`<div class="list-item" style="align-items:flex-start;flex-wrap:wrap;gap:10px">${ico("inbox").replace("<svg",'<svg width="20" height="20"')}
+ <div style="flex:1;min-width:240px"><b class="small">${esc(shopName(r.mid))} → <span class="mono">${esc(r.acc)}</span></b>
+  <div class="mute small">${esc(r.ref)} · ${esc(r.type)}${r.amt?" · "+taka(r.amt):""} · ${new Date(r.at).toLocaleString()}</div>
+  ${r.note?`<div class="small" style="margin-top:4px">${esc(r.note)}</div>`:""}${SERVER?triageInfo(r):""}</div>
+ ${(r.status||"new")!=="new"?`<span class="tag t-n">${esc((RSTAT.find(x=>x[0]===r.status)||[0,r.status])[1])}</span>`:""}${triageActions(r)}</div>`;
+const triageCard=(limit=5)=>{const p=pending();if(!SERVER||!p.length)return"";
+ return `<div class="card" style="margin-bottom:14px"><div class="sec-h"><h2>New reports to triage</h2><span class="tag t-n" style="margin-left:auto">${p.length}</span>${p.length>limit?`<a class="small" href="#reports" style="margin-left:10px">View all</a>`:""}</div>
+ <p class="mute small" style="margin:0 0 6px">A new report does not change any case until you add it to one, open a new case, or dismiss it.</p>
+ ${p.slice(0,limit).map(reportItem).join("")}</div>`};
 const caseCard=c=>`<button class="case" data-case="${slug(c.id)}"><span class="bar" style="background:${RC[c.risk]}"></span>
  <span><span class="meta">${riskTag(c.risk)}${statusTag(statusOf(c))}<span class="mute small">${esc(c.id)}</span></span>
- <h3>${esc(title(c))}</h3><p>${c.incidents.length} complaints · ${c.merchants.length} shops · ${day(c.first)}${day(c.first)!==day(c.last)?" – "+day(c.last):""}</p></span>
+ <h3>${esc(title(c))}</h3><p>${c.incidents.length} complaint${c.incidents.length===1?"":"s"} · ${c.merchants.length} shop${c.merchants.length===1?"":"s"} · ${day(c.first)}${day(c.first)!==day(c.last)?" – "+day(c.last):""}</p></span>
  <span class="score"><b style="color:${RC[c.risk]}">${Math.round(c.score)}</b><span>risk score</span></span></button>`;
 
 function viewOverview(){
@@ -828,28 +941,47 @@ function viewOverview(){
   <div class="act"><a class="btn gold sm" href="#cases">Review cases</a></div></div>
  <div class="stats">
   <div class="stat hl"><div class="l">Fraud groups to review</div><div class="v">${camps.filter(c=>statusOf(c)==="Requires analyst investigation").length}</div><div class="s">${high.length} high risk</div></div>
-  <div class="stat"><div class="l">Customer complaints</div><div class="v">${D.incidents.length+reports.length}</div><div class="s">${camps.reduce((a,c)=>a+c.incidents.length,0)} linked to a group</div></div>
+  <div class="stat"><div class="l">Customer complaints</div><div class="v">${D.incidents.length+(SERVER?0:reports.length)}</div><div class="s">${camps.reduce((a,c)=>a+c.incidents.length,0)} linked to a group</div></div>
   <div class="stat"><div class="l">Fake QR payments</div><div class="v">${mism}</div><div class="s">of ${D.transactions.length} payments checked</div></div>
   <div class="stat"><div class="l">Payments nobody reported</div><div class="v">${D.transactions.filter(t=>t.qr_verdict!=="VERIFIED"&&!t.incident_id).length}</div><div class="s">possible hidden victims</div></div>
  </div>
  <div class="cols">
-  <section><div class="sec-h"><h2>Needs your attention</h2><a href="#cases">All cases →</a></div>${sorted.map(caseCard).join("")}</section>
+  <section><div class="sec-h"><h2>Needs your attention</h2><a href="#cases">All cases →</a></div>${triageCard(5)}${(()=>{const o=sorted.filter(c=>statusOf(c)==="Requires analyst investigation");return o.length?o.map(caseCard).join(""):`<div class="card empty">All caught up. No cases need review.<br><a href="#cases">See decided cases</a></div>`})()}</section>
   <section>
    <div class="card"><div class="sec-h"><h2>Complaints by day</h2></div>
     <div class="mini-bars">${byDay.map(b=>`<div class="r"><span class="mute">${day(b.d)}</span><span class="t"><i style="width:${b.linked/mx*100}%;background:var(--gold)"></i><i style="width:${b.alone/mx*100}%;background:var(--node3)"></i></span><b>${b.linked+b.alone}</b></div>`).join("")}</div>
     <div class="legend"><span><span class="dot" style="background:var(--gold)"></span>Part of a fraud group</span><span><span class="dot" style="background:var(--node3)"></span>Standalone</span></div></div>
-   <div class="card" style="margin-top:14px"><div class="sec-h"><h2>Customer reports</h2><span class="tag t-n" style="margin-left:auto">${reports.length} new</span></div>
+   <div class="card" style="margin-top:14px"><div class="sec-h"><h2>Customer reports</h2><span class="tag t-n" style="margin-left:auto">${reports.filter(r=>(r.status||"new")==="new").length} new</span>${reports.length?`<a class="small" href="#reports" style="margin-left:10px">View all</a>`:""}</div>
     ${reports.length?reports.slice(0,4).map(r=>`<div class="list-item">${ico("inbox").replace("<svg",'<svg width="20" height="20"')}<div><b class="small">${esc(shopName(r.mid))} → <span class="mono">${esc(r.acc)}</span></b><div class="mute small">${esc(r.ref)} · ${esc(r.type)}${r.amt?" · "+taka(r.amt):""}</div></div>${iocs.some(i=>i.value===r.acc&&i.classification==="Suspicious indicator")?'<span class="tag t-High" style="margin-left:auto">Known account</span>':""}</div>`).join(""):`<div class="empty">No customer reports yet.<br><a href="#report">Send a test report</a></div>`}</div>
   </section>
  </div>`);
 }
 
-let caseFilter="all";
+function viewReports(){
+ const st=r=>r.status||"new",n=k=>reports.filter(r=>st(r)===k).length;
+ if(!["all",...RSTAT.map(x=>x[0])].includes(repFilter))repFilter="all";
+ const list=reports.filter(r=>repFilter==="all"||st(r)===repFilter);
+ return shell("reports",`<div class="ph"><div><h1>Customer reports</h1><p>${SERVER?"Each new report waits here until you add it to a case, open a new case, or dismiss it. This page updates by itself.":"Saved in this browser only. Run the Prohori backend to triage reports on a server."}</p></div></div>
+ <div class="filters" style="margin-bottom:10px">${[["all","All ("+reports.length+")"],...RSTAT.map(([k,t])=>[k,t+" ("+n(k)+")"])].map(([k,t])=>`<button class="chip ${repFilter===k?"on":""}" data-rf="${k}">${t}</button>`).join("")}</div>
+ <div class="card">${list.length?list.map(reportItem).join(""):`<div class="empty">No reports here.</div>`}</div>`);
+}
+function bindReports(){document.querySelectorAll("[data-rf]").forEach(b=>b.onclick=()=>{repFilter=b.dataset.rf;render()})}
+function bindTriage(){
+ document.querySelectorAll("[data-rstat]").forEach(b=>b.onclick=async()=>{b.disabled=true;
+  try{await api("PATCH","/reports/"+encodeURIComponent(b.dataset.ref),{status:b.dataset.rstat});
+   toast({added:"Added to the case.",case:"New case opened.",dismissed:"Report dismissed.",new:"Moved back to the inbox."}[b.dataset.rstat]);
+   if(await pullReports())render()}
+  catch(e){b.disabled=false;toast(e.message)}})}
+
+let caseFilter="open";
 function viewCases(){
- const list=[...camps].sort((a,b)=>b.score-a.score).filter(c=>caseFilter==="all"||(caseFilter==="open"?statusOf(c)==="Requires analyst investigation":caseFilter==="high"?c.risk==="High":statusOf(c)!=="Requires analyst investigation"));
+ const isOpen=c=>statusOf(c)==="Requires analyst investigation",cnt=f=>camps.filter(f).length;
+ const FILT={open:isOpen,high:c=>isOpen(c)&&c.risk==="High",confirmed:c=>statusOf(c)==="Confirmed campaign",fp:c=>statusOf(c)==="False positive",all:()=>true};
+ const list=[...camps].sort((a,b)=>b.score-a.score).filter(FILT[caseFilter]||FILT.open);
+ const EMPTY={open:"All caught up. No cases need review.",high:"No high-risk cases need review.",confirmed:"No confirmed fraud cases yet.",fp:"No cases marked as not fraud.",all:"No cases yet."};
  return shell("cases",`<div class="ph"><div><h1>Fraud cases</h1><p>Each case is a group of complaints that share an account, phone, internet address or QR sticker.</p></div></div>
- <div class="filters">${[["all","All"],["open","Needs review"],["high","High risk"],["done","Decided"]].map(([k,t])=>`<button class="chip ${caseFilter===k?"on":""}" data-f="${k}">${t}</button>`).join("")}</div>
- ${list.map(caseCard).join("")||`<div class="card empty">No cases match this filter.</div>`}`);
+ <div class="filters">${[["open","Needs review"],["high","High risk"],["confirmed","Confirmed fraud"],["fp","Not fraud"],["all","All"]].map(([k,t])=>`<button class="chip ${caseFilter===k?"on":""}" data-f="${k}">${t} (${cnt(FILT[k])})</button>`).join("")}</div>
+ ${["open","all"].includes(caseFilter)?triageCard(5):""}${list.map(caseCard).join("")||`<div class="card empty">${EMPTY[caseFilter]}</div>`}`);
 }
 
 /* drawer */
@@ -880,11 +1012,11 @@ function openCase(c){
  dr.innerHTML=`<div class="dh"><button class="x" id="dx" aria-label="Close">×</button><div class="meta" style="display:flex;gap:8px;flex-wrap:wrap">${riskTag(c.risk)}${statusTag(s)}<span class="mute small">${esc(c.id)}</span></div>
   <h2>${esc(title(c))}</h2><div class="tabs" role="tablist">${tabs.map(([k,t])=>`<button role="tab" class="${dTab===k?"on":""}" data-t="${k}">${t}</button>`).join("")}</div></div>
   <div class="db">${body}</div>
-  <div class="df"><div class="mute small" style="margin-bottom:8px">Your decision</div><div class="seg">${STATUS.map(([v,l])=>`<button data-s="${v}" class="${s===v?"on":""}">${l}</button>`).join("")}</div></div>`;
+  <div class="df">${s==="Requires analyst investigation"?`<div class="mute small" style="margin-bottom:8px">Your decision</div><div class="seg">${STATUS.slice(1).map(([v,l])=>`<button data-s="${v}">${l}</button>`).join("")}</div>`:`<div class="mute small" style="margin-bottom:8px">Decision: <b>${statusLabel(s)}</b>. This case is closed.</div><button class="btn line block" data-s="Requires analyst investigation">Reopen for review</button>`}</div>`;
  dr.classList.add("on");dr.setAttribute("aria-hidden","false");$("scrim").classList.add("on");document.body.style.overflow="hidden";
  $("dx").onclick=closeCase;
  dr.querySelectorAll("[data-t]").forEach(b=>b.onclick=()=>{dTab=b.dataset.t;openCase(c)});
- dr.querySelectorAll("[data-s]").forEach(b=>b.onclick=()=>{decisions[c.id]={status:b.dataset.s};store.set("prohori-dec",decisions);toast(`${c.id} marked as "${statusLabel(b.dataset.s)}"`);openCase(c);refreshBehind()});
+ dr.querySelectorAll("[data-s]").forEach(b=>b.onclick=async()=>{if(SERVER){try{await api("POST","/cases/"+c.id+"/decision",{status:b.dataset.s});await pullReports()}catch(e){toast(e.message);return}}else{decisions[c.id]={status:b.dataset.s};store.set("prohori-dec",decisions)}const ns=b.dataset.s;toast(ns==="Requires analyst investigation"?`${c.id} reopened. It is back in Needs review.`:`${c.id} marked "${statusLabel(ns)}". Moved out of Needs review.`);closeCase();refreshBehind()});
  if($("cp"))$("cp").onclick=()=>navigator.clipboard.writeText(c.report_md).then(()=>toast("Report copied")).catch(()=>toast("Copy blocked here. Select the text instead."));
  if($("cfig"))drawGraph(document.querySelector("#cfig svg"),D.graphs[c.id],true);
  setTimeout(()=>$("dx")?.focus(),50);
@@ -994,6 +1126,7 @@ function bindGlobalSearch(){
   else if(e.key==="Enter"){const r=items[hi>=0?hi:0];if(r)go(r)}else if(e.key==="Escape"){sg.style.display="none";gs.blur()}};
 }
 function bindCommon(){
+ bindTriage();
  document.querySelectorAll("[data-qf]").forEach(b=>b.onclick=()=>{qFilter=b.dataset.qf;refreshBehind()});
  document.querySelectorAll("[data-case]").forEach(b=>b.onclick=()=>{dTab="summary";openCase(byLower(b.dataset.case))});
  document.querySelectorAll("[data-f]").forEach(b=>b.onclick=()=>{caseFilter=b.dataset.f;refreshBehind()});
@@ -1007,11 +1140,11 @@ function bindCommon(){
 function bindPick(){document.querySelectorAll("[data-pick]").forEach(el=>el.onclick=()=>{const [k,v]=el.dataset.pick.split("|");if(k==="Case"){dTab="summary";openCase(camps.find(c=>c.id===v))}else{sel=v;q=v;render()}});
  document.querySelectorAll("#sres [data-case]").forEach(b=>b.onclick=()=>{dTab="summary";openCase(byLower(b.dataset.case))})}
 
-const PAGES={info:viewInfo,more:viewMore,qrintel:viewQRIntel,banks:viewBanks,check:viewCheck,stickers:viewStickers,report:viewReport,overview:viewOverview,cases:viewCases,search:viewSearch,map:viewMap,results:viewResults};
+const PAGES={reports:viewReports,signin:viewSignIn,signup:viewSignUp,info:viewInfo,more:viewMore,qrintel:viewQRIntel,banks:viewBanks,check:viewCheck,stickers:viewStickers,report:viewReport,overview:viewOverview,cases:viewCases,search:viewSearch,map:viewMap,results:viewResults};
 const ALIAS={home:"check",about:"info",faq:"info"};
 let lastView=null,curView="check";
 const navStack=[];
-const rootOf=v=>TABROOTS.includes(v)?v:"more";
+const rootOf=v=>tabRoots().includes(v)?v:"more";
 function trackNav(v){const n=navStack.length;if(n>1&&navStack[n-2]===v)navStack.pop();else if(navStack[n-1]!==v)navStack.push(v)}
 function backBtn(){const v=curView,showIt=navStack.length>1||v!==rootOf(v);if(!showIt)return"";
  return `<button class="backbtn" data-back aria-label="Back" title="Back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg><span class="lbl">Back</span></button>`}
@@ -1021,6 +1154,7 @@ document.addEventListener("click",e=>{if(!e.target.closest("[data-back]"))return
 function render(){
  let v=(location.hash||"#check").slice(1);let caseOpen=null;
  if(ALIAS[v]){history.replaceState(null,"","#"+ALIAS[v]);v=ALIAS[v]}
+ if((v.startsWith("case-")||ADMIN_VIEWS.includes(v))&&!isAdmin()){afterAuth="#"+v;authMsg=signedIn()?"The dashboard is for admins only. Sign in with an admin account.":"Please sign in as an admin to open the dashboard.";history.replaceState(null,"","#signin");v="signin"}
  if(v.startsWith("case-")){caseOpen=byLower(v.slice(5));v=lastView&&!["check","report","more","info","banks","results","stickers"].includes(lastView)?lastView:"cases"}
  if(!PAGES[v])v="check";
  const changed=v!==lastView;lastView=v;curView=v;trackNav(v);
@@ -1029,17 +1163,20 @@ function render(){
  if(v==="stickers"&&$("prt"))$("prt").onclick=()=>{try{window.print()}catch(e){toast("Printing is blocked here. Open the app on your own site to print.")}};
  if(v!=="check")stopScan();
  if(v==="report")bindReport();
+ if(v==="reports")bindReports();
+ if(LIVE.includes(v))livePull();
+ if(v==="signin"||v==="signup")bindAuth(v);
  if(v==="banks")bindBanks();
  bindCommon();
  if(caseOpen){dTab="summary";openCase(caseOpen)}else closeCase();
  if(changed)window.scrollTo(0,0);
- document.title=({info:"About and FAQ",banks:"For banks",check:"Scan QR",stickers:"Demo QR stickers",report:"Report fraud",more:"More",results:"Accuracy",overview:"Dashboard"}[v]||(NAV.flatMap(g=>g[1]).find(n=>n[0]===v)||[0,"Prohori"])[1])+" · Prohori";
+ document.title=({info:"About and FAQ",banks:"For banks",check:"Scan QR",stickers:"Demo QR stickers",report:"Report fraud",more:"More",results:"Accuracy",overview:"Dashboard",signin:"Sign in",signup:"Sign up"}[v]||(NAV.flatMap(g=>g[1]).find(n=>n[0]===v)||[0,"Prohori"])[1])+" · Prohori";
 }
 $("scrim").onclick=closeCase;
 $("scanx").onclick=stopScan;
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&$("drawer").classList.contains("on"))closeCase();if(e.key==="Escape"&&!$("scanov").hidden)stopScan();
  if(e.key==="/"&&$("gsi")&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)){e.preventDefault();$("gsi").focus()}});
-window.addEventListener("hashchange",render);render();
+window.addEventListener("hashchange",render);initServer().then(render);
 }
 </script>
 </body>
