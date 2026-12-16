@@ -368,11 +368,17 @@ const WORD={beneficiary_account:"paid into the same account",device_id:"came fro
 const KIND={beneficiary_account:"Account",device_id:"Phone / device",ip_address:"Internet address",qr_id:"QR code",merchant_id:"Shop"};
 const span=(a,b)=>{const m=Math.round((dt(b)-dt(a))/6e4);return m<60?m+" min":m<1440?Math.floor(m/60)+" h"+(m%60?" "+m%60+" min":""):Math.round(m/1440)+" days"};
 const title=c=>{const t=new Set(c.links.map(l=>l.type)),m=c.merchants.length,n=c.incidents.length;
+ if(!c.links.length){const e=c.evidence[0]||{};return `Suspicious payment reported at ${e.merchant_name||shopName(c.merchants[0])}`}
  if(t.has("qr_id"))return `Cloned QR sticker found at ${m} shops`;
  if(t.has("device_id"))return `One device behind ${n} fraudulent payments`;
  if(t.has("beneficiary_account"))return `${m} shops' QR payments redirected to one account`;
  return `${n} suspicious payments share an internet connection`};
-const story=c=>`${c.incidents.length} customers at ${c.merchants.length} different shops complained within ${span(c.first,c.last)}. Their payments ${c.links.map(l=>`${WORD[l.type]} (<b class="mono">${esc(l.value)}</b>)`).join(" and ")}. ${c.confidence==="Low"?"Only one weak clue links them, so this may be a coincidence.":c.links.length>1?"Several independent clues agree, so this is very likely one fraud group.":"The same receiving account behind unrelated shops is a strong sign of one fraud group."}`;
+const shopStats=id=>{const inc=(D.incidents||[]).filter(i=>i.merchant_id===id).length,pend=(reports||[]).filter(r=>r.mid===id&&(r.status||"new")==="new").length;return {inc,pend,total:inc+pend}};
+const caseAmount=c=>c.evidence.reduce((a,e)=>a+(Number(e.amount)||0),0);
+const story=c=>c.links.length?storyLinked(c):storySingle(c);
+const storySingle=c=>{const e=c.evidence[0]||{},id=c.merchants[0],st=shopStats(id),amt=Number(e.amount)||0;
+ return `A customer reported a suspicious payment at <b>${esc(e.merchant_name||shopName(id))}</b>${amt?` for <b>${taka(amt)}</b>`:""} on ${fmt(e.timestamp||c.first)}. The money went to <b class="mono">${esc(e.beneficiary_account||"")}</b>, not the shop's registered account. ${st.total>1?`This shop has <b>${st.total}</b> complaints in total.`:"This is the only complaint about this shop so far."} No other complaint shares an account, phone, internet address or QR code with it yet, so it stands alone for now.`};
+const storyLinked=c=>`${c.incidents.length} customers at ${c.merchants.length} different shops complained within ${span(c.first,c.last)}. Their payments ${c.links.map(l=>`${WORD[l.type]} (<b class="mono">${esc(l.value)}</b>)`).join(" and ")}. ${c.confidence==="Low"?"Only one weak clue links them, so this may be a coincidence.":c.links.length>1?"Several independent clues agree, so this is very likely one fraud group.":"The same receiving account behind unrelated shops is a strong sign of one fraud group."}`;
 const shopName=id=>reg.find(m=>m.merchant_id===id)?.merchant_name||id;
 
 /* icons */
@@ -836,9 +842,10 @@ const LIVE=ADMIN_VIEWS;
 function applyConsole(c){["incidents","iocs","links","shared_nodes","campaigns","graphs","triage"].forEach(k=>{D[k]=c[k]});camps=D.campaigns;iocs=D.iocs;if(!D.graphs[mapFocus])mapFocus="ALL"}
 async function pullReports(){
  if(!SERVER||!isAdmin())return false;
- try{const [r,c,qd]=await Promise.all([api("GET","/reports"),api("GET","/console"),api("GET","/qr")]);const sig=JSON.stringify([r.reports,c,qd]);if(sig===repSig)return false;repSig=sig;reports=r.reports;applyConsole(c);QX.scans=qd.scans;QX.campaigns=qd.campaigns;return true}
+ try{const [r,c,qd]=await Promise.all([api("GET","/reports"),api("GET","/console"),api("GET","/qr")]);const sig=JSON.stringify([r.reports,c,qd]);if(sig===repSig)return false;repSig=sig;reports=[...r.reports].sort((a,b)=>String(b.at).localeCompare(String(a.at)));applyConsole(c);QX.scans=qd.scans;QX.campaigns=qd.campaigns;return true}
  catch(e){if(e.status===401||e.status===403){srvUser=null;store.set("prohori-token",null);go("#signin")}return false}}
-function livePull(quiet){if(SERVER&&LIVE.includes(curView)&&!$("drawer").classList.contains("on")&&!(quiet&&/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)))pullReports().then(ch=>{if(ch&&LIVE.includes(curView))render()})}
+function livePull(quiet){if(SERVER&&curView==="search"&&quiet&&document.activeElement&&document.activeElement.id==="ls"){pullReports().then(ch=>{if(ch&&$("ls")&&!sel)$("ls").oninput()});return}
+ if(SERVER&&LIVE.includes(curView)&&!$("drawer").classList.contains("on")&&!(quiet&&/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)))pullReports().then(ch=>{if(ch&&LIVE.includes(curView))render()})}
 setInterval(()=>livePull(true),10000);
 function go(h){if(location.hash===h)render();else location.hash=h}
 function finishAuth(){const t=afterAuth;afterAuth=null;authMsg="";go(isAdmin()?(t||"#overview"):"#check")}
@@ -952,7 +959,7 @@ function viewOverview(){
     <div class="mini-bars">${byDay.map(b=>`<div class="r"><span class="mute">${day(b.d)}</span><span class="t"><i style="width:${b.linked/mx*100}%;background:var(--gold)"></i><i style="width:${b.alone/mx*100}%;background:var(--node3)"></i></span><b>${b.linked+b.alone}</b></div>`).join("")}</div>
     <div class="legend"><span><span class="dot" style="background:var(--gold)"></span>Part of a fraud group</span><span><span class="dot" style="background:var(--node3)"></span>Standalone</span></div></div>
    <div class="card" style="margin-top:14px"><div class="sec-h"><h2>Customer reports</h2><span class="tag t-n" style="margin-left:auto">${reports.filter(r=>(r.status||"new")==="new").length} new</span>${reports.length?`<a class="small" href="#reports" style="margin-left:10px">View all</a>`:""}</div>
-    ${reports.length?reports.slice(0,4).map(r=>`<div class="list-item">${ico("inbox").replace("<svg",'<svg width="20" height="20"')}<div><b class="small">${esc(shopName(r.mid))} → <span class="mono">${esc(r.acc)}</span></b><div class="mute small">${esc(r.ref)} · ${esc(r.type)}${r.amt?" · "+taka(r.amt):""}</div></div>${iocs.some(i=>i.value===r.acc&&i.classification==="Suspicious indicator")?'<span class="tag t-High" style="margin-left:auto">Known account</span>':""}</div>`).join(""):`<div class="empty">No customer reports yet.<br><a href="#report">Send a test report</a></div>`}</div>
+    ${reports.length?reports.slice(0,4).map(r=>`<div class="list-item">${ico("inbox").replace("<svg",'<svg width="20" height="20"')}<div><b class="small">${esc(shopName(r.mid))} → <span class="mono">${esc(r.acc)}</span></b><div class="mute small">${esc(r.ref)} · ${esc(r.type)}${r.amt?" · "+taka(r.amt):""}</div></div></div>`).join(""):`<div class="empty">No customer reports yet.<br><a href="#report">Send a test report</a></div>`}</div>
   </section>
  </div>`);
 }
@@ -993,7 +1000,8 @@ function openCase(c){
  if(dTab==="summary"){
   const names={multi_incident:"Many complaints",shared_beneficiary:"Same receiving account",qr_mismatch:"Fake QR codes",recent_activity:"Happened recently",device_ip:"Same phone or internet"},max={multi_incident:30,shared_beneficiary:25,qr_mismatch:20,recent_activity:15,device_ip:10};
   body=`<div class="story">${story(c)}</div>
-  <div class="kv"><div><span>Risk score</span><b style="color:${RC[c.risk]}">${c.score}/100</b><div class="meter"><i style="width:${c.score}%;background:${RC[c.risk]}"></i></div></div><div><span>How sure</span><b>${esc(c.confidence)}</b><div class="mute small">${c.links.length} type${c.links.length>1?"s":""} of clue</div></div><div><span>Shops affected</span><b>${c.merchants.length}</b><div class="mute small">${c.merchants.map(shopName).map(esc).join(", ")}</div></div></div>
+  <div class="kv"><div><span>Risk score</span><b style="color:${RC[c.risk]}">${c.score}/100</b><div class="meter"><i style="width:${c.score}%;background:${RC[c.risk]}"></i></div></div><div><span>How sure</span><b>${esc(c.confidence)}</b><div class="mute small">${c.links.length?c.links.length+" type"+(c.links.length>1?"s":"")+" of clue":"No shared clue yet"}</div></div><div><span>Shops affected</span><b>${c.merchants.length}</b><div class="mute small">${c.merchants.map(shopName).map(esc).join(", ")}</div></div></div>
+  <div class="kv" style="grid-template-columns:repeat(2,minmax(0,1fr));margin-top:0"><div><span>Amount reported</span><b>${caseAmount(c)?taka(caseAmount(c)):"Not given"}</b></div><div><span>Complaints at ${c.merchants.length>1?"these shops":"this shop"}</span><b>${c.merchants.reduce((a,m)=>a+shopStats(m).total,0)}</b><div class="mute small">${c.merchants.map(m=>esc(shopName(m))+": "+shopStats(m).total).join(" · ")}</div></div></div>
   <h3 style="font-size:16px;margin:18px 0 6px">Why this score</h3>
   <div class="mini-bars">${Object.keys(max).map(k=>`<div class="r" style="grid-template-columns:170px minmax(0,1fr) 40px"><span class="small">${names[k]}</span><span class="t"><i style="width:${(c.breakdown[k]||0)/max[k]*100}%;background:var(--gold)"></i></span><b class="small">+${c.breakdown[k]||0}</b></div>`).join("")}</div>
   <h3 style="font-size:16px;margin:20px 0 4px">What to do next</h3>
@@ -1031,7 +1039,9 @@ function findIocs(t){t=t.trim().toLowerCase();if(!t)return[];
  const shops=reg.filter(m=>m.merchant_name.toLowerCase().includes(t)||m.merchant_id.toLowerCase()===t).map(m=>({kind:"Shop",value:m.merchant_id,label:m.merchant_name}));
  const cs=camps.filter(c=>c.id.toLowerCase().includes(t)||title(c).toLowerCase().includes(t)).map(c=>({kind:"Case",value:c.id,label:title(c)}));
  const is=iocs.filter(i=>i.ioc_field!=="merchant_id"&&i.value.toLowerCase().includes(t)).map(i=>({kind:KIND[i.ioc_field],value:i.value,label:i.classification==="Suspicious indicator"?(i.related_incidents>1?`in ${i.related_incidents} complaints`:"suspicious"):"looks normal"}));
- return [...cs,...is,...shops].slice(0,12)}
+ const seen=new Set(is.map(i=>i.value));
+ const rs=(reports||[]).filter(r=>[r.acc,r.ref,shopName(r.mid)].some(x=>String(x||"").toLowerCase().includes(t))).map(r=>{const k=String(r.ref).toLowerCase().includes(t)&&!String(r.acc).toLowerCase().includes(t)?"Report":"Account";return {kind:k,value:k==="Report"?r.ref:r.acc,label:"new report "+r.ref+" ("+((RSTAT.find(x=>x[0]===(r.status||"new"))||[0,r.status||"new"])[1])+")"}}).filter(r=>r.kind==="Report"||!seen.has(r.value)).filter((r,i,a)=>a.findIndex(z=>z.value===r.value)===i);
+ return [...cs,...is,...rs,...shops].slice(0,12)}
 function viewSearch(){
  const res=findIocs(q);
  const pop=["ACC-9009","DEV-777","QR-66601","103.20.10.5"];
@@ -1040,10 +1050,16 @@ function viewSearch(){
  <div class="filters" style="margin:12px 0 0"><span class="mute small" style="align-self:center">Try:</span>${pop.map(p=>`<button class="chip" data-q="${p}">${p}</button>`).join("")}</div></div>
  <div id="sres" style="margin-top:16px">${profile(sel)||(q?(res.length?`<div class="card" style="padding:6px 16px">${res.map(r=>`<div class="list-item" style="cursor:pointer" data-pick="${esc(r.kind)}|${esc(r.value)}"><span class="tag t-n">${esc(r.kind)}</span><b class="mono">${esc(r.value)}</b><span class="mute small" style="margin-left:auto">${esc(r.label)}</span></div>`).join("")}</div>`:`<div class="card empty">Nothing found for "${esc(q)}". Check the spelling or try part of the number.</div>`):`<div class="card empty">Start typing to search. Results show how often a value appears in complaints and payments.</div>`)}</div>`);
 }
+function repProfile(v){
+ const rs=(reports||[]).filter(r=>r.acc===v||r.ref===v);if(!rs.length)return"";
+ const acc=rs[0].acc,all=reports.filter(r=>r.acc===acc);
+ return `<div class="card"><span class="tag t-Medium">${all.some(r=>(r.status||"new")==="new")?"Awaiting triage":"Reported"}</span><div class="mute small" style="margin-top:10px">Account</div><h2 class="mono" style="font-size:24px;margin:2px 0 8px">${esc(acc)}</h2>
+  <p style="margin:0;color:var(--ink2)">Seen in ${all.length} customer report${all.length===1?"":"s"}. It is not in a case until you add it to one or open a new case.</p></div>
+  <div class="card"><h3 style="font-size:16px;margin-bottom:6px">Reports</h3>${all.map(reportItem).join("")}</div>`}
 function profile(v){
  if(!v)return"";
  const i=iocs.find(x=>x.value===v&&x.ioc_field!=="merchant_id");
- if(!i){const m=reg.find(x=>x.merchant_id===v);if(!m)return"";const tx=D.transactions.filter(t=>t.merchant_id===v);const bad=tx.filter(t=>t.qr_verdict!=="VERIFIED");
+ if(!i){const m=reg.find(x=>x.merchant_id===v);if(!m)return repProfile(v);const tx=D.transactions.filter(t=>t.merchant_id===v);const bad=tx.filter(t=>t.qr_verdict!=="VERIFIED");
   return `<div class="card"><span class="tag t-n">Shop</span><h2 style="font-size:22px;margin:8px 0 2px">${esc(m.merchant_name)}</h2><p class="mute" style="margin:0">${esc(m.location)} · account <span class="mono">${esc(m.registered_account)}</span> · QR <span class="mono">${esc(m.approved_qr_id)}</span></p>
   <div class="kv"><div><span>Payments</span><b>${tx.length}</b></div><div><span>Sent to a wrong account</span><b style="color:${bad.length?"var(--redt)":"inherit"}">${bad.length}</b></div><div><span>Status</span><b>${esc(m.status.replace("_"," ").toLowerCase())}</b></div></div>
   ${bad.length?`<p class="small">${bad.map(t=>`${fmt(t.timestamp)}: paid <b class="mono bad">${esc(t.beneficiary_account)}</b>`).join("<br>")}</p>`:'<p class="mute small">No fake QR payments at this shop.</p>'}</div>`}
