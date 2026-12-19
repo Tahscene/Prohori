@@ -12,7 +12,7 @@ start "" "http://localhost:8000/#home"
 echo   Prohori is running at:  http://localhost:8000
 echo   Keep this window open while you use the app. Close it to stop.
 echo.
-%PY% -m http.server 8000
+%PY% "%~dp0..\backend\server.py" --port 8000
 goto end
 :nopython
 echo   Python was not found, so Prohori will open directly from the file.

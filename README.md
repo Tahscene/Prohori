@@ -166,6 +166,22 @@
 
 <p><sub>More test stickers are inside the app under <b>More → Demo QR stickers</b>. None of these codes can pay anyone.</sub></p>
 
+<h2 id="backend">🖥️ Run with the backend</h2>
+
+<p>The backend is a small Python server (standard library only, SQLite database) that serves the app and stores customer reports.</p>
+
+<pre><code>python3 backend/server.py          # then open http://localhost:8000
+</code></pre>
+
+<ul>
+<li>Anyone can send a report (no account needed). Reports are stored in <code>backend/prohori.db</code>.</li>
+<li>Every report becomes an incident. The backend (<code>backend/correlate.py</code>) links incidents that share an account, device, IP or QR into fraud cases and re-scores them, so the dashboard, case list, connection map and case counts update as reports arrive. The demo shops, payments and first 17 incidents come from <code>backend/seed.json</code>.</li>
+<li>Every check made on the Scan page is saved. The <b>QR intelligence</b> page counts them together with the demo history, and groups dangerous links that point at the same server into phishing campaigns (<code>backend/qr.py</code>).</li>
+<li>Only an admin can see the dashboard and the <b>Customer reports</b> page, which updates by itself. The server checks the admin's sign-in before it returns any report.</li>
+<li>Default admin: <code>admin@gmail.com</code> / <code>123456</code>. Change it with <code>PROHORI_ADMIN_PASSWORD=... python3 backend/server.py</code> before the first run.</li>
+<li>Without the backend (for example on GitHub Pages) the app still works, but reports and accounts stay in the visitor's own browser.</li>
+</ul>
+
 <h2 id="how-to-use">🚀 How to use</h2>
 
 <details open>
